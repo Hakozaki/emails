@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Triagem de e-mails</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Caixa de entrada</p>
+        <h1>Triagem de e-mails</h1>
+        <p class="subtitle">Revise as mensagens antes de movê-las para a Lixeira.</p>
+      </div>
+      <form action="{{ url_for('scan') }}" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="button primary" type="submit">Varrer caixa de entrada</button>
+      </form>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}" role="status">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section class="stats" aria-label="Resumo">
+      <article><strong>{{ totals.total }}</strong><span>Capturados</span></article>
+      <article><strong>{{ totals.pending }}</strong><span>Pendentes</span></article>
+      <article><strong>{{ totals.deleted }}</strong><span>Na lixeira</span></article>
+    </section>
+
+    <section class="layout">
+      <aside>
+        <h2>Categorias</h2>
+        <nav class="categories">
+          <a class="{{ 'active' if not selected_category else '' }}"
+             href="{{ url_for('index', status=selected_status) }}">
+            <span>Todas</span><b>{{ totals.pending }}</b>
+          </a>
+          {% for category in categories %}
+            <a class="{{ 'active' if selected_category == category.id else '' }}"
+               href="{{ url_for('index', category=category.id, status=selected_status) }}">
+              <span>{{ category.name }}</span><b>{{ category.pending }}</b>
+            </a>
+          {% endfor %}
+        </nav>
+      </aside>
+
+      <section class="inbox">
+        <div class="inbox-header">
+          <h2>Mensagens</h2>
+          <div class="filters">
+            {% for value, label in [('pendente', 'Pendentes'), ('deletado', 'Lixeira'), ('todos', 'Todas')] %}
+              <a class="{{ 'active' if selected_status == value else '' }}"
+                 href="{{ url_for('index', category=selected_category, status=value) }}">{{ label }}</a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <form action="{{ url_for('delete') }}" method="post" id="email-form">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          {% if emails %}
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="checkbox">
+                      {% if selected_status != 'deletado' %}
+                        <input type="checkbox" id="select-all" aria-label="Selecionar todos">
+                      {% endif %}
+                    </th>
+                    <th>Remetente</th>
+                    <th>Assunto</th>
+                    <th>Categoria</th>
+                    <th>Recebido</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for email in emails %}
+                    <tr>
+                      <td class="checkbox">
+                        {% if email.status == 'pendente' %}
+                          <input type="checkbox" name="email_ids" value="{{ email.id }}"
+                                 aria-label="Selecionar {{ email.subject }}">
+                        {% endif %}
+                      </td>
+                      <td>{{ email.sender }}</td>
+                      <td class="subject">{{ email.subject }}</td>
+                      <td><span class="tag">{{ email.category_name }}</span></td>
+                      <td>{{ email.received_at[:16].replace('T', ' ') if email.received_at else '—' }}</td>
+                      <td><span class="status {{ email.status }}">{{ email.status }}</span></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% if selected_status != 'deletado' %}
+              <div class="actions">
+                <button class="button danger" type="submit"
+                        onclick="return confirm('Mover os e-mails selecionados para a Lixeira?')">
+                  Confirmar deleção
+                </button>
+              </div>
+            {% endif %}
+          {% else %}
+            <div class="empty">
+              <h3>Nenhuma mensagem nesta visualização</h3>
+              <p>Faça uma varredura ou altere os filtros.</p>
+            </div>
+          {% endif %}
+        </form>
+      </section>
+    </section>
+  </main>
+  <script>
+    const selectAll = document.querySelector("#select-all");
+    if (selectAll) {
+      selectAll.addEventListener("change", () => {
+        document.querySelectorAll('input[name="email_ids"]').forEach(
+          checkbox => checkbox.checked = selectAll.checked
+        );
+      });
+    }
+  </script>
+</body>
+</html>
